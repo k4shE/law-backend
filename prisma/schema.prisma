@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id             String        @id @default(cuid())
+  username       String        @unique
+  passwordHash   String
+  fullName       String
+  role           String        @default("viewer")
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  active         Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  refreshTokens RefreshToken[]
+  auditLogs     AuditLog[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Organization {
+  id           String   @id @default(cuid())
+  name         String
+  code         String   @unique
+  type         String
+  contactEmail String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  users           User[]
+  inspectionPlans InspectionPlan[]
+  inspections     Inspection[]
+  violations      Violation[]
+}
+
+model InspectionPlan {
+  id              String       @id @default(cuid())
+  number          String
+  category        String
+  subject         String
+  scope           String
+  startDate       String
+  endDate         String
+  responsibleUnit String
+  note            String?
+  completionPct   Int          @default(0)
+  year            Int
+  orgId           String
+  organization    Organization @relation(fields: [orgId], references: [id])
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+}
+
+model Inspection {
+  id              String       @id @default(cuid())
+  orgId           String
+  organization    Organization @relation(fields: [orgId], references: [id])
+  type            String
+  subject         String
+  startDate       String
+  endDate         String
+  teamLeader      String
+  members         String
+  secretary       String
+  violationCount  Int          @default(0)
+  violationAmount Float        @default(0)
+  resolution      String?
+  year            Int
+
+  violations  Violation[]
+  attachments Attachment[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model Violation {
+  id               String      @id @default(cuid())
+  orgId            String
+  organization     Organization @relation(fields: [orgId], references: [id])
+  inspectionId     String?
+  inspection       Inspection?  @relation(fields: [inspectionId], references: [id])
+  offenderPosition String
+  offenderName     String
+  summary          String
+  amount           Float        @default(0)
+  violatedLaw      String
+  article          String
+  orgComment       String?
+  proposedAction   String?
+  teamComment      String?
+  year             Int
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+}
+
+model Attachment {
+  id           String     @id @default(cuid())
+  inspectionId String
+  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  filename     String
+  originalName String
+  mimetype     String
+  size         Int
+  createdAt    DateTime   @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  resource   String
+  resourceId String?
+  detail     String?
+  ip         String?
+  createdAt  DateTime @default(now())
+}
