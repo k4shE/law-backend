@@ -9,17 +9,56 @@ datasource db {
 model User {
   id             String        @id @default(cuid())
   username       String        @unique
+  email          String?       @unique
   passwordHash   String
+  firstName      String?
+  lastName       String?
   fullName       String
-  role           String        @default("viewer")
+  role           String        @default("user")
   organizationId String?
   organization   Organization? @relation(fields: [organizationId], references: [id])
   active         Boolean       @default(true)
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  refreshTokens RefreshToken[]
-  auditLogs     AuditLog[]
+  refreshTokens       RefreshToken[]
+  auditLogs           AuditLog[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Role {
+  code        String       @id
+  label       String
+  description String?
+  isSystem    Boolean      @default(true)
+  sortOrder   Int          @default(0)
+  modules     RoleModule[]
+}
+
+model Module {
+  code      String       @id
+  label     String
+  sortOrder Int          @default(0)
+  modules   RoleModule[]
+}
+
+model RoleModule {
+  roleCode   String
+  moduleCode String
+  role       Role   @relation(fields: [roleCode], references: [code], onDelete: Cascade)
+  module     Module @relation(fields: [moduleCode], references: [code], onDelete: Cascade)
+
+  @@id([roleCode, moduleCode])
 }
 
 model RefreshToken {

@@ -1,12 +1,25 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PermissionsService } from '../permissions/permissions.service';
+import { AuditAction, AuditService } from '../audit/audit.service';
 import { CreateInspectionPlanDto, UpdateInspectionPlanDto } from './dto/inspection-plan.dto';
+
+interface AuthUser {
+  id: string;
+  username: string;
+  role: string;
+  organizationId: string | null;
+}
 
 @Injectable()
 export class InspectionPlansService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private perms: PermissionsService,
+    private audit: AuditService,
+  ) {}
 
-  async findAll(filters: {
+  async findAll(user: AuthUser, filters: {
     year?: number;
     orgId?: string;
     category?: string;
@@ -24,6 +37,8 @@ export class InspectionPlansService {
         { responsibleUnit: { contains: filters.search } },
       ];
     }
+
+    this.perms.applyScope(user, where);
 
     const page     = filters.page ?? 1;
     const pageSize = filters.pageSize ?? 20;
@@ -43,33 +58,47 @@ export class InspectionPlansService {
     return { items, total, page, pageSize };
   }
 
-  async findOne(id: string) {
+  async findOne(user: AuthUser, id: string) {
     const plan = await this.prisma.inspectionPlan.findUnique({
       where: { id },
       include: { organization: true },
     });
     if (!plan) throw new NotFoundException('Төлөвлөгөө олдсонгүй');
+    this.perms.assertCanTouchOrg(user, plan.orgId);
     return plan;
   }
 
-  async create(dto: CreateInspectionPlanDto) {
-    return this.prisma.inspectionPlan.create({
-      data: dto,
+  async create(user: AuthUser, dto: CreateInspectionPlanDto) {
+    const orgId = this.perms.resolveOrgIdForWrite(user, dto.orgId);
+    const plan = await this.prisma.inspectionPlan.create({
+      data: { ...dto, orgId },
       include: { organization: { select: { id: true, name: true, code: true } } },
     });
+    await this.audit.log(user, AuditAction.CREATE, 'inspection-plan', plan.id, {
+      subject: plan.subject, orgId: plan.orgId, year: plan.year,
+    });
+    return plan;
   }
 
-  async update(id: string, dto: UpdateInspectionPlanDto) {
-    await this.findOne(id);
-    return this.prisma.inspectionPlan.update({
+  async update(user: AuthUser, id: string, dto: UpdateInspectionPlanDto) {
+    await this.findOne(user, id);
+    const data: any = { ...dto };
+    if (dto.orgId) {
+      data.orgId = this.perms.resolveOrgIdForWrite(user, dto.orgId);
+    }
+    const plan = await this.prisma.inspectionPlan.update({
       where: { id },
-      data: dto,
+      data,
       include: { organization: { select: { id: true, name: true, code: true } } },
     });
+    await this.audit.log(user, AuditAction.UPDATE, 'inspection-plan', plan.id, { subject: plan.subject });
+    return plan;
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
-    return this.prisma.inspectionPlan.delete({ where: { id } });
+  async remove(user: AuthUser, id: string) {
+    const existing = await this.findOne(user, id);
+    const result = await this.prisma.inspectionPlan.delete({ where: { id } });
+    await this.audit.log(user, AuditAction.DELETE, 'inspection-plan', id, { subject: existing.subject });
+    return result;
   }
 }

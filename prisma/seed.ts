@@ -31,26 +31,32 @@ async function main() {
   console.log(`  ✓ ${orgs.length} organizations`);
 
   // --- Users ---
-  const hash = await bcrypt.hash('Admin1234!', 10);
+  const sysadminHash  = await bcrypt.hash('Admin1234!', 10);
+  const orgAdminHash  = await bcrypt.hash('OrgAdmin1!', 10);
   const inspectorHash = await bcrypt.hash('Inspector1!', 10);
-  const viewerHash    = await bcrypt.hash('Viewer123!', 10);
+  const userHash      = await bcrypt.hash('User1234!', 10);
 
   await prisma.user.upsert({
     where: { username: 'admin' },
-    update: {},
-    create: { username: 'admin', passwordHash: hash, fullName: 'Системийн администратор', role: 'admin', organizationId: mojha.id },
+    update: { role: 'sysadmin', email: 'admin@mojha.gov.mn', firstName: 'администратор', lastName: 'Системийн', fullName: 'Системийн администратор' },
+    create: { username: 'admin', email: 'admin@mojha.gov.mn', passwordHash: sysadminHash, firstName: 'администратор', lastName: 'Системийн', fullName: 'Системийн администратор', role: 'sysadmin', organizationId: mojha.id },
+  });
+  await prisma.user.upsert({
+    where: { username: 'orgadmin1' },
+    update: { email: 'baterdene@police.gov.mn', firstName: 'Бат-Эрдэнэ', lastName: 'Х.' },
+    create: { username: 'orgadmin1', email: 'baterdene@police.gov.mn', passwordHash: orgAdminHash, firstName: 'Бат-Эрдэнэ', lastName: 'Х.', fullName: 'Х. Бат-Эрдэнэ', role: 'org_admin', organizationId: police.id },
   });
   await prisma.user.upsert({
     where: { username: 'inspector1' },
-    update: {},
-    create: { username: 'inspector1', passwordHash: inspectorHash, fullName: 'Б. Цэрэндорж', role: 'inspector', organizationId: mojha.id },
+    update: { email: 'tserendorj@mojha.gov.mn', firstName: 'Цэрэндорж', lastName: 'Б.' },
+    create: { username: 'inspector1', email: 'tserendorj@mojha.gov.mn', passwordHash: inspectorHash, firstName: 'Цэрэндорж', lastName: 'Б.', fullName: 'Б. Цэрэндорж', role: 'inspector', organizationId: mojha.id },
   });
   await prisma.user.upsert({
-    where: { username: 'viewer1' },
-    update: {},
-    create: { username: 'viewer1', passwordHash: viewerHash, fullName: 'Д. Номин', role: 'viewer', organizationId: police.id },
+    where: { username: 'user1' },
+    update: { role: 'user', email: 'nomin@police.gov.mn', firstName: 'Номин', lastName: 'Д.' },
+    create: { username: 'user1', email: 'nomin@police.gov.mn', passwordHash: userHash, firstName: 'Номин', lastName: 'Д.', fullName: 'Д. Номин', role: 'user', organizationId: police.id },
   });
-  console.log('  ✓ 3 users (admin / inspector1 / viewer1)');
+  console.log('  ✓ 4 users (admin / orgadmin1 / inspector1 / user1)');
 
   // --- Inspection Plans ---
   const plans = [
@@ -93,9 +99,10 @@ async function main() {
 
   console.log('\n✅ Seed completed!\n');
   console.log('Default credentials:');
-  console.log('  admin      / Admin1234!   (role: admin)');
-  console.log('  inspector1 / Inspector1!  (role: inspector)');
-  console.log('  viewer1    / Viewer123!   (role: viewer)\n');
+  console.log('  admin       / Admin1234!   (role: sysadmin)');
+  console.log('  orgadmin1   / OrgAdmin1!   (role: org_admin, ЦЕГ)');
+  console.log('  inspector1  / Inspector1!  (role: inspector)');
+  console.log('  user1       / User1234!    (role: user, ЦЕГ)\n');
 }
 
 main()

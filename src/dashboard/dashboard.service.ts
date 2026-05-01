@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PermissionsService } from '../permissions/permissions.service';
+
+interface AuthUser {
+  id: string;
+  username: string;
+  role: string;
+  organizationId: string | null;
+}
 
 const MONTH_LABELS = ['1-р','2-р','3-р','4-р','5-р','6-р','7-р','8-р','9-р','10-р','11-р','12-р'];
 
@@ -12,9 +20,12 @@ const TYPE_META: Record<string, { label: string; color: string }> = {
 
 @Injectable()
 export class DashboardService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private perms: PermissionsService,
+  ) {}
 
-  async getStats(year: number, orgId?: string) {
+  async getStats(user: AuthUser, year: number, orgId?: string) {
     const planWhere: any  = { year };
     const insWhere: any   = { year };
     const vioWhere: any   = { year };
@@ -23,6 +34,9 @@ export class DashboardService {
       insWhere.orgId  = orgId;
       vioWhere.orgId  = orgId;
     }
+    this.perms.applyScope(user, planWhere);
+    this.perms.applyScope(user, insWhere);
+    this.perms.applyScope(user, vioWhere);
 
     const [plans, inspections, violations] = await Promise.all([
       this.prisma.inspectionPlan.findMany({ where: planWhere }),

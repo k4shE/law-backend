@@ -9,24 +9,30 @@ import { InspectionPlansModule } from './inspection-plans/inspection-plans.modul
 import { InspectionsModule } from './inspections/inspections.module';
 import { ViolationsModule } from './violations/violations.module';
 import { DashboardModule } from './dashboard/dashboard.module';
+import { UsersModule } from './users/users.module';
+import { PermissionsModule } from './permissions/permissions.module';
+import { AuditModule } from './audit/audit.module';
 
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
-import { RolesGuard } from './common/guards/roles.guard';
+import { PermissionsGuard } from './common/guards/permissions.guard';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    PermissionsModule,
+    AuditModule,
     AuthModule,
     OrganizationsModule,
     InspectionPlansModule,
     InspectionsModule,
     ViolationsModule,
     DashboardModule,
+    UsersModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
-    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
 })
 export class AppModule {}

@@ -1,10 +1,23 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PermissionsService } from '../permissions/permissions.service';
+import { AuditAction, AuditService } from '../audit/audit.service';
 import { CreateInspectionDto, UpdateInspectionDto } from './dto/inspection.dto';
+
+interface AuthUser {
+  id: string;
+  username: string;
+  role: string;
+  organizationId: string | null;
+}
 
 @Injectable()
 export class InspectionsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private perms: PermissionsService,
+    private audit: AuditService,
+  ) {}
 
   private serialize(ins: any) {
     return {
@@ -13,7 +26,7 @@ export class InspectionsService {
     };
   }
 
-  async findAll(filters: {
+  async findAll(user: AuthUser, filters: {
     year?: number;
     orgId?: string;
     type?: string;
@@ -33,6 +46,8 @@ export class InspectionsService {
       ];
     }
 
+    this.perms.applyScope(user, where);
+
     const page     = filters.page ?? 1;
     const pageSize = filters.pageSize ?? 20;
     const skip     = (page - 1) * pageSize;
@@ -51,7 +66,7 @@ export class InspectionsService {
     return { items: rawItems.map(this.serialize), total, page, pageSize };
   }
 
-  async findOne(id: string) {
+  async findOne(user: AuthUser, id: string) {
     const ins = await this.prisma.inspection.findUnique({
       where: { id },
       include: {
@@ -61,33 +76,42 @@ export class InspectionsService {
       },
     });
     if (!ins) throw new NotFoundException('Хяналт шалгалт олдсонгүй');
+    this.perms.assertCanTouchOrg(user, ins.orgId);
     return this.serialize(ins);
   }
 
-  async create(dto: CreateInspectionDto) {
+  async create(user: AuthUser, dto: CreateInspectionDto) {
+    const orgId = this.perms.resolveOrgIdForWrite(user, dto.orgId);
     const { members, ...rest } = dto;
     const ins = await this.prisma.inspection.create({
-      data: { ...rest, members: JSON.stringify(members) },
+      data: { ...rest, orgId, members: JSON.stringify(members) },
       include: { organization: { select: { id: true, name: true, code: true } } },
+    });
+    await this.audit.log(user, AuditAction.CREATE, 'inspection', ins.id, {
+      subject: ins.subject, orgId: ins.orgId, year: ins.year,
     });
     return this.serialize(ins);
   }
 
-  async update(id: string, dto: UpdateInspectionDto) {
-    await this.findOne(id);
+  async update(user: AuthUser, id: string, dto: UpdateInspectionDto) {
+    await this.findOne(user, id);
     const { members, ...rest } = dto;
     const data: any = { ...rest };
     if (members !== undefined) data.members = JSON.stringify(members);
+    if (dto.orgId) data.orgId = this.perms.resolveOrgIdForWrite(user, dto.orgId);
     const ins = await this.prisma.inspection.update({
       where: { id },
       data,
       include: { organization: { select: { id: true, name: true, code: true } } },
     });
+    await this.audit.log(user, AuditAction.UPDATE, 'inspection', ins.id, { subject: ins.subject });
     return this.serialize(ins);
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
-    return this.prisma.inspection.delete({ where: { id } });
+  async remove(user: AuthUser, id: string) {
+    const existing = await this.findOne(user, id);
+    const result = await this.prisma.inspection.delete({ where: { id } });
+    await this.audit.log(user, AuditAction.DELETE, 'inspection', id, { subject: existing.subject });
+    return result;
   }
 }

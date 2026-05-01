@@ -1,12 +1,25 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { PermissionsService } from '../permissions/permissions.service';
+import { AuditAction, AuditService } from '../audit/audit.service';
 import { CreateViolationDto, UpdateViolationDto } from './dto/violation.dto';
+
+interface AuthUser {
+  id: string;
+  username: string;
+  role: string;
+  organizationId: string | null;
+}
 
 @Injectable()
 export class ViolationsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private perms: PermissionsService,
+    private audit: AuditService,
+  ) {}
 
-  async findAll(filters: {
+  async findAll(user: AuthUser, filters: {
     year?: number;
     orgId?: string;
     inspectionId?: string;
@@ -25,6 +38,8 @@ export class ViolationsService {
         { organization: { name: { contains: filters.search } } },
       ];
     }
+
+    this.perms.applyScope(user, where);
 
     const page     = filters.page ?? 1;
     const pageSize = filters.pageSize ?? 20;
@@ -47,7 +62,7 @@ export class ViolationsService {
     return { items, total, page, pageSize };
   }
 
-  async findOne(id: string) {
+  async findOne(user: AuthUser, id: string) {
     const v = await this.prisma.violation.findUnique({
       where: { id },
       include: {
@@ -56,27 +71,39 @@ export class ViolationsService {
       },
     });
     if (!v) throw new NotFoundException('Зөрчил олдсонгүй');
+    this.perms.assertCanTouchOrg(user, v.orgId);
     return v;
   }
 
-  async create(dto: CreateViolationDto) {
-    return this.prisma.violation.create({
-      data: dto,
+  async create(user: AuthUser, dto: CreateViolationDto) {
+    const orgId = this.perms.resolveOrgIdForWrite(user, dto.orgId);
+    const v = await this.prisma.violation.create({
+      data: { ...dto, orgId },
       include: { organization: { select: { id: true, name: true, code: true } } },
     });
+    await this.audit.log(user, AuditAction.CREATE, 'violation', v.id, {
+      offenderName: v.offenderName, orgId: v.orgId,
+    });
+    return v;
   }
 
-  async update(id: string, dto: UpdateViolationDto) {
-    await this.findOne(id);
-    return this.prisma.violation.update({
+  async update(user: AuthUser, id: string, dto: UpdateViolationDto) {
+    await this.findOne(user, id);
+    const data: any = { ...dto };
+    if (dto.orgId) data.orgId = this.perms.resolveOrgIdForWrite(user, dto.orgId);
+    const v = await this.prisma.violation.update({
       where: { id },
-      data: dto,
+      data,
       include: { organization: { select: { id: true, name: true, code: true } } },
     });
+    await this.audit.log(user, AuditAction.UPDATE, 'violation', v.id, { offenderName: v.offenderName });
+    return v;
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
-    return this.prisma.violation.delete({ where: { id } });
+  async remove(user: AuthUser, id: string) {
+    const existing = await this.findOne(user, id);
+    const result = await this.prisma.violation.delete({ where: { id } });
+    await this.audit.log(user, AuditAction.DELETE, 'violation', id, { offenderName: existing.offenderName });
+    return result;
   }
 }

@@ -5,7 +5,8 @@ import {
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { InspectionPlansService } from './inspection-plans.service';
 import { CreateInspectionPlanDto, UpdateInspectionPlanDto } from './dto/inspection-plan.dto';
-import { Roles } from '../common/decorators/roles.decorator';
+import { RequireAccess } from '../common/decorators/access.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('inspection-plans')
 @ApiBearerAuth('access-token')
@@ -14,6 +15,7 @@ export class InspectionPlansController {
   constructor(private svc: InspectionPlansService) {}
 
   @Get()
+  @RequireAccess('inspection-plan', 'read')
   @ApiOperation({ summary: 'Хяналт шалгалтын төлөвлөгөөний жагсаалт' })
   @ApiQuery({ name: 'year', required: false, type: Number })
   @ApiQuery({ name: 'orgId', required: false })
@@ -22,6 +24,7 @@ export class InspectionPlansController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'pageSize', required: false, type: Number })
   findAll(
+    @CurrentUser() user: any,
     @Query('year') year?: string,
     @Query('orgId') orgId?: string,
     @Query('category') category?: string,
@@ -29,7 +32,7 @@ export class InspectionPlansController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
-    return this.svc.findAll({
+    return this.svc.findAll(user, {
       year: year ? Number(year) : undefined,
       orgId,
       category,
@@ -40,30 +43,31 @@ export class InspectionPlansController {
   }
 
   @Get(':id')
+  @RequireAccess('inspection-plan', 'read')
   @ApiOperation({ summary: 'Төлөвлөгөөний дэлгэрэнгүй' })
-  findOne(@Param('id') id: string) {
-    return this.svc.findOne(id);
+  findOne(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.svc.findOne(user, id);
   }
 
   @Post()
-  @Roles('admin', 'inspector')
+  @RequireAccess('inspection-plan', 'create')
   @ApiOperation({ summary: 'Төлөвлөгөө нэмэх' })
-  create(@Body() dto: CreateInspectionPlanDto) {
-    return this.svc.create(dto);
+  create(@CurrentUser() user: any, @Body() dto: CreateInspectionPlanDto) {
+    return this.svc.create(user, dto);
   }
 
   @Patch(':id')
-  @Roles('admin', 'inspector')
+  @RequireAccess('inspection-plan', 'update')
   @ApiOperation({ summary: 'Төлөвлөгөө засах' })
-  update(@Param('id') id: string, @Body() dto: UpdateInspectionPlanDto) {
-    return this.svc.update(id, dto);
+  update(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: UpdateInspectionPlanDto) {
+    return this.svc.update(user, id, dto);
   }
 
   @Delete(':id')
-  @Roles('admin')
+  @RequireAccess('inspection-plan', 'delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Төлөвлөгөө устгах' })
-  remove(@Param('id') id: string) {
-    return this.svc.remove(id);
+  remove(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.svc.remove(user, id);
   }
 }

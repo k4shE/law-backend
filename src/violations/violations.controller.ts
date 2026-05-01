@@ -5,7 +5,8 @@ import {
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { ViolationsService } from './violations.service';
 import { CreateViolationDto, UpdateViolationDto } from './dto/violation.dto';
-import { Roles } from '../common/decorators/roles.decorator';
+import { RequireAccess } from '../common/decorators/access.decorator';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
 
 @ApiTags('violations')
 @ApiBearerAuth('access-token')
@@ -14,6 +15,7 @@ export class ViolationsController {
   constructor(private svc: ViolationsService) {}
 
   @Get()
+  @RequireAccess('violation', 'read')
   @ApiOperation({ summary: 'Зөрчлийн жагсаалт' })
   @ApiQuery({ name: 'year', required: false, type: Number })
   @ApiQuery({ name: 'orgId', required: false })
@@ -22,6 +24,7 @@ export class ViolationsController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'pageSize', required: false, type: Number })
   findAll(
+    @CurrentUser() user: any,
     @Query('year') year?: string,
     @Query('orgId') orgId?: string,
     @Query('inspectionId') inspectionId?: string,
@@ -29,7 +32,7 @@ export class ViolationsController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
-    return this.svc.findAll({
+    return this.svc.findAll(user, {
       year: year ? Number(year) : undefined,
       orgId,
       inspectionId,
@@ -40,30 +43,31 @@ export class ViolationsController {
   }
 
   @Get(':id')
+  @RequireAccess('violation', 'read')
   @ApiOperation({ summary: 'Зөрчлийн дэлгэрэнгүй' })
-  findOne(@Param('id') id: string) {
-    return this.svc.findOne(id);
+  findOne(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.svc.findOne(user, id);
   }
 
   @Post()
-  @Roles('admin', 'inspector')
+  @RequireAccess('violation', 'create')
   @ApiOperation({ summary: 'Зөрчил нэмэх' })
-  create(@Body() dto: CreateViolationDto) {
-    return this.svc.create(dto);
+  create(@CurrentUser() user: any, @Body() dto: CreateViolationDto) {
+    return this.svc.create(user, dto);
   }
 
   @Patch(':id')
-  @Roles('admin', 'inspector')
+  @RequireAccess('violation', 'update')
   @ApiOperation({ summary: 'Зөрчил засах' })
-  update(@Param('id') id: string, @Body() dto: UpdateViolationDto) {
-    return this.svc.update(id, dto);
+  update(@CurrentUser() user: any, @Param('id') id: string, @Body() dto: UpdateViolationDto) {
+    return this.svc.update(user, id, dto);
   }
 
   @Delete(':id')
-  @Roles('admin')
+  @RequireAccess('violation', 'delete')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Зөрчил устгах' })
-  remove(@Param('id') id: string) {
-    return this.svc.remove(id);
+  remove(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.svc.remove(user, id);
   }
 }
