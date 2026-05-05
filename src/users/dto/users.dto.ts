@@ -1,10 +1,12 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, IsOptional, IsEmail } from 'class-validator';
+import { NormalizeUsername } from '../../common/decorators/normalize-username.decorator';
 
 export class CreateUserDto {
     @ApiProperty({ example: 'munkhbat' })
     @IsString()
     @IsNotEmpty()
+    @NormalizeUsername()
     username: string;
 
     @ApiPropertyOptional({ example: 'Х.', description: 'Овог / Patronymic initial' })

@@ -67,12 +67,13 @@ export class InspectionsService {
   }
 
   async findOne(user: AuthUser, id: string) {
+    // Attachments are polymorphic now — fetched via /api/attachments separately,
+    // not joined here.
     const ins = await this.prisma.inspection.findUnique({
       where: { id },
       include: {
         organization: true,
         violations: true,
-        attachments: true,
       },
     });
     if (!ins) throw new NotFoundException('Хяналт шалгалт олдсонгүй');
@@ -82,9 +83,16 @@ export class InspectionsService {
 
   async create(user: AuthUser, dto: CreateInspectionDto) {
     const orgId = this.perms.resolveOrgIdForWrite(user, dto.orgId);
-    const { members, ...rest } = dto;
+    const { members, year, ...rest } = dto;
+    const resolvedYear = year ?? Number(dto.startDate?.slice(0, 4)) ?? new Date().getFullYear();
     const ins = await this.prisma.inspection.create({
-      data: { ...rest, orgId, members: JSON.stringify(members) },
+      data: {
+        ...rest,
+        orgId,
+        year: resolvedYear,
+        secretary: rest.secretary ?? '',
+        members: JSON.stringify(members ?? []),
+      },
       include: { organization: { select: { id: true, name: true, code: true } } },
     });
     await this.audit.log(user, AuditAction.CREATE, 'inspection', ins.id, {

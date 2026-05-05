@@ -70,14 +70,38 @@ export class InspectionPlansService {
 
   async create(user: AuthUser, dto: CreateInspectionPlanDto) {
     const orgId = this.perms.resolveOrgIdForWrite(user, dto.orgId);
+    const year = dto.year ?? Number(dto.startDate?.slice(0, 4)) ?? new Date().getFullYear();
+    const number = dto.number || (await this.nextNumber(orgId, year, dto.category));
+
     const plan = await this.prisma.inspectionPlan.create({
-      data: { ...dto, orgId },
+      data: {
+        ...dto,
+        number,
+        year,
+        orgId,
+      },
       include: { organization: { select: { id: true, name: true, code: true } } },
     });
     await this.audit.log(user, AuditAction.CREATE, 'inspection-plan', plan.id, {
       subject: plan.subject, orgId: plan.orgId, year: plan.year,
     });
     return plan;
+  }
+
+  /**
+   * Auto-generate the next plan number within an (org, year, category). Uses
+   * a "<categoryGroup>.<seq>" format matching the seed data — categoryGroup is
+   * 1=planned, 2=preventive, 3=performance/unplanned.
+   */
+  private async nextNumber(orgId: string, year: number, category: string): Promise<string> {
+    const groupMap: Record<string, number> = {
+      planned: 1, preventive: 2, performance: 3, unplanned: 3,
+    };
+    const group = groupMap[category] ?? 9;
+    const count = await this.prisma.inspectionPlan.count({
+      where: { orgId, year, category },
+    });
+    return `${group}.${count + 1}`;
   }
 
   async update(user: AuthUser, id: string, dto: UpdateInspectionPlanDto) {

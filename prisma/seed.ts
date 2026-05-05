@@ -32,7 +32,7 @@ async function main() {
 
   // --- Users ---
   const sysadminHash  = await bcrypt.hash('Admin1234!', 10);
-  const orgAdminHash  = await bcrypt.hash('OrgAdmin1!', 10);
+  const orgAdminHash  = await bcrypt.hash('`OrgAdmin1!`', 10);
   const inspectorHash = await bcrypt.hash('Inspector1!', 10);
   const userHash      = await bcrypt.hash('User1234!', 10);
 

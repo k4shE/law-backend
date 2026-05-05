@@ -72,17 +72,39 @@ export class AuthService {
     };
   }
 
+  /**
+   * Append a `LOGIN_FAILED` audit row. Failures are swallowed — auditing must
+   * never block the user-facing operation. We do **not** record the password,
+   * only the attempted username and a coarse reason code.
+   */
+  private async recordFailedLogin(username: string, reason: 'unknown_user' | 'inactive' | 'bad_password') {
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: null,
+          action: 'LOGIN_FAILED',
+          resource: 'auth',
+          detail: JSON.stringify({ username, reason }),
+        },
+      });
+    } catch {
+      // ignore
+    }
+  }
+
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findUnique({
       where: { username: dto.username },
     });
 
     if (!user || !user.active) {
+      await this.recordFailedLogin(dto.username, user ? 'inactive' : 'unknown_user');
       throw new UnauthorizedException('Нэвтрэх нэр эсвэл нууц үг буруу байна');
     }
 
     const valid = await bcrypt.compare(dto.password, user.passwordHash);
     if (!valid) {
+      await this.recordFailedLogin(dto.username, 'bad_password');
       throw new UnauthorizedException('Нэвтрэх нэр эсвэл нууц үг буруу байна');
     }
 

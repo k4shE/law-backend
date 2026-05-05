@@ -6,10 +6,10 @@ import {
 export type InspectionType = 'planned' | 'unplanned' | 'preventive' | 'performance';
 
 export class CreateInspectionDto {
-  @ApiProperty({ example: 'org-cuid' })
+  @ApiPropertyOptional({ example: 'org-cuid', description: 'For org-scoped roles, server overrides with the caller\'s org.' })
   @IsString()
-  @IsNotEmpty()
-  orgId: string;
+  @IsOptional()
+  orgId?: string;
 
   @ApiProperty({ enum: ['planned', 'unplanned', 'preventive', 'performance'] })
   @IsIn(['planned', 'unplanned', 'preventive', 'performance'])
@@ -35,14 +35,15 @@ export class CreateInspectionDto {
   @IsNotEmpty()
   teamLeader: string;
 
-  @ApiProperty({ example: ['Г. Наранцэцэг', 'О. Батбаяр'], type: [String] })
+  @ApiPropertyOptional({ example: ['Г. Наранцэцэг', 'О. Батбаяр'], type: [String] })
   @IsArray()
-  members: string[];
+  @IsOptional()
+  members?: string[];
 
-  @ApiProperty({ example: 'Т. Мөнхзул' })
+  @ApiPropertyOptional({ example: 'Т. Мөнхзул' })
   @IsString()
-  @IsNotEmpty()
-  secretary: string;
+  @IsOptional()
+  secretary?: string;
 
   @ApiPropertyOptional({ example: 0 })
   @IsInt()
@@ -59,9 +60,10 @@ export class CreateInspectionDto {
   @IsOptional()
   resolution?: string;
 
-  @ApiProperty({ example: 2026 })
+  @ApiPropertyOptional({ example: 2026, description: 'Derived from startDate if omitted.' })
   @IsInt()
-  year: number;
+  @IsOptional()
+  year?: number;
 }
 
 export class UpdateInspectionDto extends PartialType(CreateInspectionDto) {}

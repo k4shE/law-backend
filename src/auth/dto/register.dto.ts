@@ -1,10 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, MinLength } from 'class-validator';
+import { NormalizeUsername } from '../../common/decorators/normalize-username.decorator';
 
 export class RegisterDto {
   @ApiProperty({ example: 'munkhbat' })
   @IsString()
   @IsNotEmpty()
+  @NormalizeUsername()
   username: string;
 
   @ApiProperty({ example: 'Мөнхбат' })

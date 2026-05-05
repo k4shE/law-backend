@@ -121,7 +121,6 @@ model Inspection {
   year            Int
 
   violations  Violation[]
-  attachments Attachment[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 }
@@ -147,14 +146,18 @@ model Violation {
 }
 
 model Attachment {
-  id           String     @id @default(cuid())
-  inspectionId String
-  inspection   Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  id           String   @id @default(cuid())
+  /// Polymorphic owner — pairs with entityType. No FK because the parent table
+  /// is determined at runtime ("inspection-plan" | "inspection" | "violation" | "organization").
+  entityId     String
+  entityType   String
   filename     String
   originalName String
   mimetype     String
   size         Int
-  createdAt    DateTime   @default(now())
+  createdAt    DateTime @default(now())
+
+  @@index([entityId, entityType])
 }
 
 model AuditLog {

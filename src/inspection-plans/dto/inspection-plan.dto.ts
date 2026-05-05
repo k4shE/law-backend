@@ -6,10 +6,10 @@ import {
 export type PlanCategory = 'planned' | 'unplanned' | 'preventive' | 'performance';
 
 export class CreateInspectionPlanDto {
-  @ApiProperty({ example: '1.1' })
+  @ApiPropertyOptional({ example: '1.1', description: 'Auto-generated if omitted.' })
   @IsString()
-  @IsNotEmpty()
-  number: string;
+  @IsOptional()
+  number?: string;
 
   @ApiProperty({ enum: ['planned', 'unplanned', 'preventive', 'performance'] })
   @IsIn(['planned', 'unplanned', 'preventive', 'performance'])
@@ -45,14 +45,15 @@ export class CreateInspectionPlanDto {
   @IsOptional()
   note?: string;
 
-  @ApiProperty({ example: 2026 })
+  @ApiPropertyOptional({ example: 2026, description: 'Derived from startDate if omitted.' })
   @IsInt()
-  year: number;
+  @IsOptional()
+  year?: number;
 
-  @ApiProperty({ example: 'org-cuid' })
+  @ApiPropertyOptional({ example: 'org-cuid', description: 'For org-scoped roles, server overrides with the caller\'s org.' })
   @IsString()
-  @IsNotEmpty()
-  orgId: string;
+  @IsOptional()
+  orgId?: string;
 
   @ApiPropertyOptional({ example: 0 })
   @IsInt()
